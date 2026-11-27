@@ -337,7 +337,7 @@
         // ==========================================
         // 1. KONFIGURASI GOOGLE APPS SCRIPT & DATA AWAL
         // ==========================================
-        const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwYLTiexyrxLi-Hg0JwCzRtuciYxfMppTjpkA8nc8RJHOXIKf3RmJd3-jPTOmlMNA/exec';
+        const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwBx3slc6-mw40uPF1spRpoMBCVgqelP5jh9tnVVo0zbnYsZyp4nH_b-zp-YnnEmu62/exec';
 
         const INITIAL_DRIVERS = [
             { id: 1, name: "FRANSISKUS JARIANDO A", plate: "BM 9822 DA", sim: "0914-7504-000483", status: "ACTIVE", poolConfirmed: true, activeTask: null, counts: { IBP_WINA: 0, PENGAPALAN: 0 }, lastAssigned: { IBP_WINA: 0, PENGAPALAN: 0 }, skipped: { IBP_WINA: 0, PENGAPALAN: 0 } },
