@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Starlink Live Showcase 9:16</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      background-color: #111111;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      color: #ffffff;
+    }
+
+    /* Kanvas 9:16 Khusus TikTok Live Studio */
+    .tiktok-canvas {
+      width: 100%;
+      max-width: 450px;
+      height: 800px;
+      background: radial-gradient(circle at 50% 28%, #0c1526 0%, #040609 55%, #000000 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 34px 16px 102px 16px; /* Safe zone atas & bawah UI TikTok */
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #262626;
+    }
+
+    /* Latar Belakang Bintang Halus */
+    .stars-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(1.5px 1.5px at 16% 12%, rgba(255,255,255,0.75) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 84% 18%, rgba(255,255,255,0.65) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 74% 38%, rgba(125,211,252,0.8) 50%, transparent 100%),
+        radial-gradient(1px 1px at 24% 42%, rgba(255,255,255,0.55) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 14% 72%, rgba(255,255,255,0.6) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 86% 75%, rgba(125,211,252,0.75) 50%, transparent 100%);
+      animation: twinkle 4s ease-in-out infinite alternate;
+    }
+
+    @keyframes twinkle {
+      0% { opacity: 0.45; }
+      100% { opacity: 1; }
+    }
+
+    .tiktok-canvas > *:not(.stars-layer) {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    .brand-logo {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+
+    .page-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 1px;
+      color: #f1f5f9;
+    }
+
+    /* Tab Kategori Utama */
+    .main-tabs {
+      display: flex;
+      background-color: #16181d;
+      border: 1px solid #333842;
+      border-radius: 7px;
+      padding: 3px;
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 6px 6px;
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background-color: #ffffff;
+      color: #000000;
+    }
+
+    /* Tab Sub-Varian */
+    .sub-tabs {
+      display: flex;
+      background-color: #1b1e24;
+      border: 1px solid #2f343d;
+      border-radius: 999px;
+      padding: 3px;
+      gap: 4px;
+      margin-bottom: 3px;
+    }
+
+    .sub-btn {
+      flex: 1;
+      padding: 5px 5px;
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 700;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .sub-btn.active {
+      background-color: #ffffff;
+      color: #000000;
+    }
+
+    /* Progress Bar Otomatis */
+    .auto-progress-wrap {
+      width: 100%;
+      height: 2px;
+      background-color: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+
+    .auto-progress-wrap.hidden {
+      opacity: 0;
+    }
+
+    .auto-progress-bar {
+      height: 100%;
+      width: 0%;
+      background-color: #38bdf8;
+    }
+
+    /* Area Gambar Diperbesar + Orbit */
+    .image-stage {
+      height: 175px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      margin-bottom: 4px;
+    }
+
+    .orbit-ring {
+      position: absolute;
+      width: 285px;
+      height: 92px;
+      border: 1px dashed rgba(148, 163, 184, 0.32);
+      border-radius: 50%;
+      transform: rotate(-9deg);
+      pointer-events: none;
+    }
+
+    .image-stage img {
+      max-width: 96%;
+      max-height: 165px;
+      object-fit: contain;
+      position: relative;
+      z-index: 2;
+      filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.8));
+      animation: popIn 0.35s ease, floatDevice 3.5s ease-in-out 0.35s infinite;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes floatDevice {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    /* Kotak Harga Solid & Tajam */
+    .price-box {
+      background-color: #14171f;
+      border: 1px solid #3a4150;
+      border-radius: 8px;
+      padding: 6px 10px;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    .product-subtitle {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #e2e8f0;
+    }
+
+    .price-tag {
+      font-size: 23px;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.15;
+      margin: 1px 0;
+    }
+
+    .price-note {
+      font-size: 11px;
+      color: #4ade80;
+      font-weight: 700;
+    }
+
+    /* Spesifikasi Hardware */
+    .specs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+
+    .spec-item {
+      background-color: #12151c;
+      border: 1px solid #2c313c;
+      border-radius: 6px;
+      padding: 4px 8px;
+      animation: fadeSpec 0.25s ease;
+    }
+
+    @keyframes fadeSpec {
+      from { opacity: 0.4; }
+      to { opacity: 1; }
+    }
+
+    .spec-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: #cbd5e1;
+      text-transform: uppercase;
+    }
+
+    .spec-value {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.18;
+      margin-top: 1px;
+    }
+
+    /* Paket Bulanan */
+    .plans-section {
+      background-color: #11141b;
+      border: 1px solid #2e3440;
+      border-radius: 8px;
+      padding: 5px 8px;
+      margin-bottom: 4px;
+    }
+
+    .plans-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 3px;
+    }
+
+    .plans-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+
+    .plans-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    .plans-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .plan-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: #191d26;
+      border: 1px solid #2f3542;
+      border-radius: 6px;
+      padding: 4px 8px;
+      gap: 6px;
+    }
+
+    .plan-name {
+      font-size: 12px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .plan-speed {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #e2e8f0;
+      line-height: 1.15;
+    }
+
+    .plan-price-wrap {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .plan-price {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #4ade80;
+    }
+
+    .plan-period {
+      font-size: 10px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    /* Banner CTA */
+    .live-cta {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: #000000;
+      background-color: #ffffff;
+      padding: 6px;
+      border-radius: 5px;
+    }
+
+    /* Tombol Switch Kecil di Paling Bawah */
+    .bottom-switch-wrap {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 3px;
+    }
+
+    .mini-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background-color: #1a1d24;
+      border: 1px solid #3f4654;
+      border-radius: 999px;
+      padding: 2px 8px 2px 4px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .switch-track {
+      width: 24px;
+      height: 14px;
+      border-radius: 999px;
+      background-color: #4b5563;
+      position: relative;
+      transition: background-color 0.2s ease;
+    }
+
+    .mini-switch.is-auto .switch-track {
+      background-color: #ffffff;
+    }
+
+    .switch-thumb {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: #d1d5db;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.2s ease, background-color 0.2s ease;
+    }
+
+    .mini-switch.is-auto .switch-thumb {
+      transform: translateX(10px);
+      background-color: #000000;
+    }
+
+    .switch-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #e5e7eb;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="tiktok-canvas">
+    <div class="stars-layer"></div>
+
+    <div class="header">
+      <div class="brand-logo">STARLINK</div>
+      <div class="page-title">Spesifikasi & Harga</div>
+    </div>
+
+    <div class="main-tabs">
+      <button class="tab-btn active" id="btn-mini" onclick="manualSelectCategory('mini')">Starlink Mini</button>
+      <button class="tab-btn" id="btn-standard" onclick="manualSelectCategory('standard')">Starlink Standard (4x)</button>
+    </div>
+
+    <div class="sub-tabs" id="sub-tabs-container"></div>
+
+    <div class="auto-progress-wrap" id="auto-progress-wrap">
+      <div class="auto-progress-bar" id="auto-progress-bar"></div>
+    </div>
+
+    <div class="image-stage">
+      <div class="orbit-ring"></div>
+      <img id="product-image" src="" alt="Starlink Hardware">
+    </div>
+
+    <div class="price-box">
+      <div class="product-subtitle" id="product-name">STARLINK MINI KIT</div>
+      <div class="price-tag" id="product-price">Rp 5.700.000</div>
+      <div class="price-note" id="product-promo">Unit Baru • Siap Kirim • Garansi Resmi</div>
+    </div>
+
+    <div class="specs-grid" id="specs-container"></div>
+
+    <div class="plans-section">
+      <div class="plans-header">
+        <span class="plans-title">Paket Bulanan</span>
+        <span class="plans-sub">Kecepatan & Harga</span>
+      </div>
+      <div class="plans-list" id="plans-container"></div>
+    </div>
+
+    <div class="live-cta">BISA BANTU JASA AKTIVASI AKUN PENDAFTARAN</div>
+
+    <div class="bottom-switch-wrap">
+      <div class="mini-switch is-auto" id="mode-switch" onclick="toggleAutoMode()" title="Klik untuk ganti AUTO / MANUAL">
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+        <span class="switch-label" id="switch-label">AUTO</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AUTO_INTERVAL_MS = 6000;
+
+    // =========================================================================
+    // [PENGATURAN LINK GAMBAR] -> GANTI URL DI DALAM TANDA KUTIP DENGAN LINK ANDA
+    // =========================================================================
+    const LINK_GAMBAR = {
+      // 1. GAMBAR 1: Starlink Mini Standalone
+      MINI_STANDALONE: "https://starlink.com/assets-new/images/specifications/Starlink_Mini_1000px.webp",
+
+      // 2. GAMBAR 2: Starlink Mini + Router Mini
+      MINI_PLUS_ROUTER: "https://starlink.com/assets-new/images/specifications/Starlink_Minix_1000px.webp",
+
+      // 3. GAMBAR 3: Starlink Standard V4 + Router 3
+      STANDARD_ROUTER_3: "https://starlink.com/assets-new/images/specifications/Starlink_Standard4x_1000px.webp",
+
+      // 4. GAMBAR 4: Starlink Standard V4 + Router 4
+      STANDARD_ROUTER_4: "https://starlink.com/assets-new/images/specifications/Starlink_V4Gen4_1000px.webp"
+    };
+
+    const PAKET_BULANAN = [
+      {
+        name: "Residensial MAX",
+        speed: "Prioritas Tinggi • 400+ Mbps • Unlimited",
+        price: "Rp 800.000",
+        period: "/ bulan"
+      },
+      {
+        name: "Residensial",
+        speed: "Standar • 100 Mbps • Unlimited",
+        price: "Rp 510.000",
+        period: "/ bulan"
+      },
+      {
+        name: "Roaming Unlimited",
+        speed: "Mobilitas / Perjalanan • 300+ Mbps",
+        price: "Rp 1.750.000",
+        period: "/ bulan"
+      }
+    ];
+
+    const catalog = {
+      mini: {
+        variants: [
+          {
+            label: "Mini Standalone",
+            name: "STARLINK MINI (ROUTER BUILT-IN)",
+            image: LINK_GAMBAR.MINI_STANDALONE,
+            price: "Rp 5.700.000",
+            promo: "Ringkas & Portabel • Bisa Pakai Powerbank PD",
+            specs: [
+              { label: "Teknologi Wi-Fi", value: "Wi-Fi 5 Built-in" },
+              { label: "Jangkauan", value: "Hingga 112 m²" },
+              { label: "Daya", value: "25 - 40 Watt" },
+              { label: "Cuaca", value: "IP67 Tahan Hujan" },
+              { label: "Berat", value: "1.10 kg (29.8x25.9cm)" },
+              { label: "Kecepatan", value: "100+ Mbps" }
+            ]
+          },
+          {
+            label: "Mini + Router Mini",
+            name: "STARLINK MINI + MESH ROUTER",
+            image: LINK_GAMBAR.MINI_PLUS_ROUTER,
+            price: "Rp 5.900.000",
+            promo: "Perluasan Sinyal Wi-Fi 6 Lebih Luas",
+            specs: [
+              { label: "Teknologi Wi-Fi", value: "Wi-Fi 6 Dual-Band" },
+              { label: "Jangkauan", value: "Hingga 240 m²" },
+              { label: "Daya", value: "25 - 40W + Router" },
+              { label: "Cuaca", value: "Antena IP67" },
+              { label: "Port LAN", value: "1x Port Ethernet" },
+              { label: "Perangkat", value: "Hingga 128 User" }
+            ]
+          }
+        ]
+      },
+      standard: {
+        variants: [
+          {
+            label: "Standard + Router Gen 3",
+            name: "STARLINK STANDARD V4 + ROUTER 3",
+            image: LINK_GAMBAR.STANDARD_ROUTER_3,
+            price: "Rp 6.300.000",
+            promo: "Paket Standar Terbaik untuk Rumah & Kantor",
+            specs: [
+              { label: "Teknologi Wi-Fi", value: "Wi-Fi 6 Tri-Band 4x4" },
+              { label: "Jangkauan", value: "Hingga 297 m²" },
+              { label: "Port LAN", value: "2x Port Latching" },
+              { label: "Cuaca", value: "IP67 Anti Badai" },
+              { label: "Daya", value: "75 - 100 Watt" },
+              { label: "Perangkat", value: "Hingga 235 User" }
+            ]
+          },
+          {
+            label: "Standard + Router 4",
+            name: "STARLINK STANDARD V4 + ROUTER 4",
+            image: LINK_GAMBAR.STANDARD_ROUTER_4,
+            price: "Rp 6.300.000",
+            promo: "Performa Maksimal & Koneksi Multi-User Stabil",
+            specs: [
+              { label: "Teknologi Wi-Fi", value: "Wi-Fi 6 High-Gain 4x4" },
+              { label: "Jangkauan", value: "Hingga 320 m²" },
+              { label: "Posisi Dish", value: "Kickstand Manual" },
+              { label: "Cuaca", value: "IP67 (-30°C s/d 50°C)" },
+              { label: "Daya", value: "75 - 100 Watt" },
+              { label: "Kecepatan", value: "150 - 250+ Mbps" }
+            ]
+          }
+        ]
+      }
+    };
+
+    const rotationSequence = [
+      { category: 'mini', variantIndex: 0 },
+      { category: 'mini', variantIndex: 1 },
+      { category: 'standard', variantIndex: 0 },
+      { category: 'standard', variantIndex: 1 }
+    ];
+
+    let sequenceIndex = 0;
+    let currentCategory = 'mini';
+    let currentVariantIndex = 0;
+    let isAutoMode = true;
+    let autoTimer = null;
+
+    function restartProgressBar() {
+      const wrap = document.getElementById('auto-progress-wrap');
+      const bar = document.getElementById('auto-progress-bar');
+
+      if (!isAutoMode) {
+        wrap.classList.add('hidden');
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      bar.style.transition = 'none';
+      bar.style.width = '0%';
+      bar.offsetHeight;
+      bar.style.transition = `width ${AUTO_INTERVAL_MS}ms linear`;
+      bar.style.width = '100%';
+    }
+
+    function updateSwitchUI() {
+      const sw = document.getElementById('mode-switch');
+      const lbl = document.getElementById('switch-label');
+      sw.classList.toggle('is-auto', isAutoMode);
+      lbl.textContent = isAutoMode ? 'AUTO' : 'MANUAL';
+      restartProgressBar();
+    }
+
+    function startAutoRotation() {
+      stopAutoRotation();
+      if (!isAutoMode) return;
+
+      restartProgressBar();
+      autoTimer = setInterval(() => {
+        sequenceIndex = (sequenceIndex + 1) % rotationSequence.length;
+        const next = rotationSequence[sequenceIndex];
+        currentCategory = next.category;
+        currentVariantIndex = next.variantIndex;
+        syncCategoryButtons();
+        renderSubTabs();
+        renderProduct();
+        restartProgressBar();
+      }, AUTO_INTERVAL_MS);
+    }
+
+    function stopAutoRotation() {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+      }
+    }
+
+    function toggleAutoMode() {
+      isAutoMode = !isAutoMode;
+      updateSwitchUI();
+      if (isAutoMode) {
+        startAutoRotation();
+      } else {
+        stopAutoRotation();
+      }
+    }
+
+    function switchToManual() {
+      if (isAutoMode) {
+        isAutoMode = false;
+        stopAutoRotation();
+        updateSwitchUI();
+      }
+    }
+
+    function syncCategoryButtons() {
+      document.getElementById('btn-mini').classList.toggle('active', currentCategory === 'mini');
+      document.getElementById('btn-standard').classList.toggle('active', currentCategory === 'standard');
+    }
+
+    function syncSequenceIndex() {
+      const found = rotationSequence.findIndex(
+        item => item.category === currentCategory && item.variantIndex === currentVariantIndex
+      );
+      if (found !== -1) sequenceIndex = found;
+    }
+
+    function manualSelectCategory(category) {
+      switchToManual();
+      currentCategory = category;
+      currentVariantIndex = 0;
+      syncSequenceIndex();
+      syncCategoryButtons();
+      renderSubTabs();
+      renderProduct();
+    }
+
+    function manualSelectVariant(index) {
+      switchToManual();
+      currentVariantIndex = index;
+      syncSequenceIndex();
+      renderSubTabs();
+      renderProduct();
+    }
+
+    function renderSubTabs() {
+      const container = document.getElementById('sub-tabs-container');
+      const variants = catalog[currentCategory].variants;
+      container.innerHTML = '';
+
+      variants.forEach((v, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'sub-btn' + (idx === currentVariantIndex ? ' active' : '');
+        btn.textContent = v.label;
+        btn.onclick = () => manualSelectVariant(idx);
+        container.appendChild(btn);
+      });
+    }
+
+    function renderMonthlyPlans() {
+      const container = document.getElementById('plans-container');
+      container.innerHTML = '';
+
+      PAKET_BULANAN.forEach(plan => {
+        const row = document.createElement('div');
+        row.className = 'plan-row';
+        row.innerHTML = `
+          <div>
+            <div class="plan-name">${plan.name}</div>
+            <div class="plan-speed">${plan.speed}</div>
+          </div>
+          <div class="plan-price-wrap">
+            <div class="plan-price">${plan.price}</div>
+            <div class="plan-period">${plan.period}</div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function renderProduct() {
+      const data = catalog[currentCategory].variants[currentVariantIndex];
+
+      const imgEl = document.getElementById('product-image');
+      imgEl.style.animation = 'none';
+      imgEl.offsetHeight;
+      imgEl.style.animation = null;
+      imgEl.src = data.image;
+
+      document.getElementById('product-name').textContent = data.name;
+      document.getElementById('product-price').textContent = data.price;
+      document.getElementById('product-promo').textContent = data.promo;
+
+      const specsContainer = document.getElementById('specs-container');
+      specsContainer.innerHTML = '';
+      data.specs.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'spec-item';
+        div.innerHTML = `
+          <div class="spec-label">${item.label}</div>
+          <div class="spec-value">${item.value}</div>
+        `;
+        specsContainer.appendChild(div);
+      });
+    }
+
+    updateSwitchUI();
+    renderMonthlyPlans();
+    syncCategoryButtons();
+    renderSubTabs();
+    renderProduct();
+    startAutoRotation();
+  </script>
+
+</body>
+</html>
