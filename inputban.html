@@ -168,8 +168,18 @@
                                 <input type="number" id="odometer" placeholder="Opsional" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-500 mb-1">Foto Ban (Kamera / Galeri)</label>
-                                <input type="file" id="photoInput" accept="image/*" class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold">
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Foto Ban (Drive)</label>
+                                <div class="flex gap-1.5">
+                                    <button type="button" onclick="triggerPhotoSource('camera')" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold py-2 px-2 rounded-lg transition flex items-center justify-center gap-1">
+                                        <i class="fa-solid fa-camera"></i> Kamera
+                                    </button>
+                                    <button type="button" onclick="triggerPhotoSource('gallery')" class="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold py-2 px-2 rounded-lg transition flex items-center justify-center gap-1">
+                                        <i class="fa-solid fa-images"></i> Galeri
+                                    </button>
+                                </div>
+                                <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="updatePhotoLabel()">
+                                <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="syncCameraToPhotoInput()">
+                                <p id="photoFileName" class="text-[11px] text-slate-500 mt-1 truncate">Belum ada foto dipilih</p>
                             </div>
                         </div>
                         <div>
@@ -263,11 +273,41 @@
         let DB = { fleet: [], logs: [], targetDate: '' };
         let isConnected = false;
         let activeModalPos = '';
+        let selectedPhotoFile = null;
 
         document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('logPos').innerHTML = WHEEL_LAYOUT.map(w => `<option value="${w.pos}">${w.pos}</option>`).join('');
             connectAndLoadSheet(true);
         });
+
+        function triggerPhotoSource(source) {
+            if (source === 'camera') {
+                const cam = document.getElementById('cameraInput');
+                cam.value = '';
+                cam.click();
+            } else {
+                const gal = document.getElementById('photoInput');
+                gal.value = '';
+                gal.click();
+            }
+        }
+
+        function syncCameraToPhotoInput() {
+            const cam = document.getElementById('cameraInput');
+            const file = cam.files && cam.files[0] ? cam.files[0] : null;
+            selectedPhotoFile = file;
+            updatePhotoLabel(file ? `Kamera: ${file.name}` : 'Belum ada foto dipilih');
+        }
+
+        function updatePhotoLabel(customText) {
+            const gal = document.getElementById('photoInput');
+            if (!customText) {
+                const file = gal.files && gal.files[0] ? gal.files[0] : null;
+                selectedPhotoFile = file;
+                customText = file ? `Galeri: ${file.name}` : 'Belum ada foto dipilih';
+            }
+            document.getElementById('photoFileName').textContent = customText;
+        }
 
         function showGateLoading() {
             document.getElementById('connectionGate').classList.remove('hidden');
@@ -563,6 +603,7 @@
             btn.disabled = true;
             btn.textContent = 'Menyimpan...';
             try {
+                const fileToUpload = selectedPhotoFile || document.getElementById('photoInput').files[0] || null;
                 const payload = {
                     nopol: document.getElementById('nopolSelect').value,
                     log_date: document.getElementById('logDate').value,
@@ -571,7 +612,7 @@
                     change_type: document.getElementById('changeType').value,
                     odometer: document.getElementById('odometer').value,
                     note: document.getElementById('logNote').value,
-                    photo_base64: await compressImage(document.getElementById('photoInput').files[0]),
+                    photo_base64: await compressImage(fileToUpload),
                     photo_mime: 'image/jpeg'
                 };
                 const json = await postAction('saveTireLog', payload);
@@ -579,6 +620,9 @@
                 document.getElementById('tireCode').value = '';
                 document.getElementById('logNote').value = '';
                 document.getElementById('photoInput').value = '';
+                document.getElementById('cameraInput').value = '';
+                selectedPhotoFile = null;
+                updatePhotoLabel('Belum ada foto dipilih');
                 initFilters();
                 document.getElementById('dateFilter').value = payload.log_date;
                 renderAll();
