@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monitoring Ban Tronton - PT. Sumber Hidup Wijaya</title>
+    <title>Monitoring Ban Tronton - PT. Sumber Hidup Wijaya (Owner View)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -32,7 +32,7 @@
         </div>
     </div>
 
-    <!-- Navbar (Hanya Judul) -->
+    <!-- Navbar (Hanya Judul & Label Mode Baca) -->
     <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
             <div class="flex items-center gap-3">
@@ -41,9 +41,12 @@
                 </div>
                 <div>
                     <h1 class="text-lg sm:text-xl font-bold tracking-tight">PT. Sumber Hidup Wijaya</h1>
-                    <p class="text-xs text-slate-400">Monitoring Ban Tronton 10 Roda (6x4)</p>
+                    <p class="text-xs text-slate-400">Monitoring Ban Tronton 10 Roda (6x4) + 2 Serep</p>
                 </div>
             </div>
+            <span class="text-xs bg-slate-800 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 hidden sm:inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-eye text-blue-400"></i> Mode Baca (Owner)
+            </span>
         </div>
     </header>
 
@@ -98,6 +101,7 @@
                         <rect x="132" y="50" width="156" height="34" rx="8" fill="#0f172a" stroke="#475569"/>
                         <text x="210" y="72" text-anchor="middle" fill="#cbd5e1" font-size="12" font-weight="700">KABIN TRONTON</text>
                         <rect x="115" y="168" width="190" height="465" rx="14" fill="#172554" fill-opacity="0.35" stroke="#475569" stroke-width="2.5"/>
+                        <text x="210" y="253" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700">BAN SEREP (SPARE)</text>
                         <text x="210" y="405" text-anchor="middle" fill="#64748b" font-size="13" font-weight="700">BAK / CHASSIS 6x4</text>
                         <line x1="48" y1="122" x2="372" y2="122" stroke="#475569" stroke-width="8"/>
                         <line x1="28" y1="455" x2="392" y2="455" stroke="#475569" stroke-width="8"/>
@@ -139,7 +143,7 @@
     </div>
 
     <script>
-        const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzSIKYUqOM31i6MgSU9QOc_PySOhhrirsMQMW2yEp_ImU7vmwUkB_w7SpDYnDO0exCN/exec';
+        const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzYqaohuo2v81cLj2Fw_ao60gBWmjSKSWxYAayVMXrb_EelEFiD0rm4SdOrgM7fUTs4/exec';
 
         const WHEEL_LAYOUT = [
             { pos: 'FL',  x: 42,  y: 94,  w: 58, h: 58 },
@@ -151,7 +155,9 @@
             { pos: 'RLO', x: 14,  y: 539, w: 54, h: 62 },
             { pos: 'RLI', x: 74,  y: 539, w: 54, h: 62 },
             { pos: 'RRI', x: 292, y: 539, w: 54, h: 62 },
-            { pos: 'RRO', x: 352, y: 539, w: 54, h: 62 }
+            { pos: 'RRO', x: 352, y: 539, w: 54, h: 62 },
+            { pos: 'SR1', x: 145, y: 265, w: 58, h: 58 },
+            { pos: 'SR2', x: 217, y: 265, w: 58, h: 58 }
         ];
 
         let DB = { fleet: [], logs: [], targetDate: '' };
