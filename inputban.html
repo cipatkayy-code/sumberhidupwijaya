@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Ban Tronton - PT. Sumber Hidup Wijaya</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+        .wheel-node { cursor: pointer; transition: transform 0.12s ease; }
+        .wheel-node:hover { transform: scale(1.03); }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Gerbang Koneksi Wajib Google Sheet -->
+    <div id="connectionGate" class="fixed inset-0 bg-slate-900 text-white z-50 flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-slate-800 border border-slate-700 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+            <div id="gateSpinner" class="w-12 h-12 rounded-full border-4 border-blue-500/30 border-t-blue-500 animate-spin mx-auto"></div>
+            <div id="gateErrorIcon" class="hidden w-12 h-12 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center mx-auto text-2xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h2 id="gateTitle" class="text-lg font-bold">Menghubungkan ke Google Sheet...</h2>
+            <p id="gateMessage" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Memastikan data utama tersambung langsung ke Google Sheets sebelum aplikasi dibuka.
+            </p>
+            <button type="button" id="gateRetryBtn" onclick="connectAndLoadSheet(true)" class="hidden w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-arrows-rotate"></i> Coba Hubungkan Lagi
+            </button>
+        </div>
+    </div>
+
+    <!-- Navbar -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2.5 rounded-xl shadow-inner">
+                    <i class="fa-solid fa-truck-monster text-xl text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight">PT. Sumber Hidup Wijaya</h1>
+                    <p class="text-xs text-slate-400">Monitoring Ban Tronton 10 Roda (6x4) + 2 Serep</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 justify-end">
+                <span id="syncStatus" class="text-xs bg-slate-800 text-emerald-400 px-3 py-1.5 rounded-lg border border-slate-700 flex items-center gap-1.5">
+                    <i class="fa-solid fa-cloud"></i> <span>Terhubung Google Sheet</span>
+                </span>
+                <button type="button" onclick="connectAndLoadSheet(false)" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-arrows-rotate"></i> Sinkronkan
+                </button>
+                <button type="button" onclick="exportTireReportPDF('unit')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-pdf"></i> PDF Armada
+                </button>
+                <button type="button" onclick="exportTireReportPDF('all')" class="text-xs bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-export"></i> PDF Semua Unit
+                </button>
+                <button type="button" onclick="openModal('unitModal')" class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg transition">+ Unit</button>
+                <button type="button" onclick="openModal('driverModal')" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Ganti Supir</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="appMain" class="hidden flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+        <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+        <!-- Filter & Info Strip -->
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Pilih Armada (Nopol)</label>
+                <select id="nopolSelect" onchange="renderAll()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"></select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Tanggal Data Ban</label>
+                <input type="date" id="dateFilter" onchange="renderAll()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+                <p class="text-[11px] font-semibold text-slate-500 uppercase">Supir Sesuai Tanggal</p>
+                <p id="infoDriverDate" class="text-sm font-bold text-slate-900 truncate">-</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+                <p class="text-[11px] font-semibold text-slate-500 uppercase">Supir Aktif Saat Ini</p>
+                <p id="infoDriverActive" class="text-sm font-bold text-blue-700 truncate">-</p>
+            </div>
+        </section>
+
+        <!-- Alert Pergantian -->
+        <div id="changeAlert" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3.5 text-sm text-amber-900 flex items-center gap-2.5">
+            <i class="fa-solid fa-triangle-exclamation text-amber-600 text-lg"></i>
+            <span id="changeAlertText"></span>
+        </div>
+
+        <!-- Grid Skema & Panel Input -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Skema Tronton -->
+            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-diagram-project text-blue-600"></i>
+                        Skema Mobil Tronton (Klik Roda untuk Detail & Foto Terakhir)
+                    </h2>
+                    <div class="flex gap-3 text-xs text-slate-500">
+                        <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></i>Normal</span>
+                        <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></i>Pergantian</span>
+                        <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-slate-300 inline-block"></i>Kosong</span>
+                    </div>
+                </div>
+
+                <div class="flex justify-center bg-slate-900 rounded-2xl p-4 border border-slate-700">
+                    <svg viewBox="0 0 420 670" class="w-full max-w-[390px]" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="115" y="34" width="190" height="122" rx="22" fill="#1e293b" stroke="#64748b" stroke-width="2.5"/>
+                        <rect x="132" y="50" width="156" height="34" rx="8" fill="#0f172a" stroke="#475569"/>
+                        <text x="210" y="72" text-anchor="middle" fill="#cbd5e1" font-size="12" font-weight="700">KABIN TRONTON</text>
+                        <rect x="115" y="168" width="190" height="465" rx="14" fill="#172554" fill-opacity="0.35" stroke="#475569" stroke-width="2.5"/>
+                        <text x="210" y="253" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700">BAN SEREP (SPARE)</text>
+                        <text x="210" y="378" text-anchor="middle" fill="#64748b" font-size="13" font-weight="700">BAK / CHASSIS 6x4</text>
+                        <line x1="48" y1="122" x2="372" y2="122" stroke="#475569" stroke-width="8"/>
+                        <line x1="28" y1="455" x2="392" y2="455" stroke="#475569" stroke-width="8"/>
+                        <line x1="28" y1="570" x2="392" y2="570" stroke="#475569" stroke-width="8"/>
+                        <g id="wheelsLayer"></g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Panel Input & Riwayat -->
+            <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+                <div class="flex border-b border-slate-200 bg-slate-50 px-3 pt-3 gap-1">
+                    <button type="button" onclick="switchTab('input')" id="tab-input" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-blue-600 text-blue-600 bg-white">Input Ban</button>
+                    <button type="button" onclick="switchTab('changes')" id="tab-changes" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500">Pergantian</button>
+                    <button type="button" onclick="switchTab('drivers')" id="tab-drivers" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500">Histori Supir</button>
+                </div>
+
+                <div id="view-input" class="p-4">
+                    <form onsubmit="submitTireLog(event)" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Tanggal Input</label>
+                                <input type="date" id="logDate" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Posisi Roda</label>
+                                <select id="logPos" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"></select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Kode Ban</label>
+                                <input type="text" id="tireCode" required placeholder="Contoh: BR-8821A" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Aktivitas</label>
+                                <select id="changeType" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="CHECK">Cek Rutin</option>
+                                    <option value="GANTI">Ganti Ban</option>
+                                    <option value="ROTASI">Rotasi Ban</option>
+                                    <option value="VULKANISIR">Vulkanisir</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Odometer (KM)</label>
+                                <input type="number" id="odometer" placeholder="Opsional" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Foto Ban (Drive)</label>
+                                <div class="flex gap-1.5">
+                                    <button type="button" onclick="triggerPhotoSource('camera')" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold py-2 px-2 rounded-lg transition flex items-center justify-center gap-1">
+                                        <i class="fa-solid fa-camera"></i> Kamera
+                                    </button>
+                                    <button type="button" onclick="triggerPhotoSource('gallery')" class="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold py-2 px-2 rounded-lg transition flex items-center justify-center gap-1">
+                                        <i class="fa-solid fa-images"></i> Galeri
+                                    </button>
+                                </div>
+                                <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="updatePhotoLabel()">
+                                <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="syncCameraToPhotoInput()">
+                                <p id="photoFileName" class="text-[11px] text-slate-500 mt-1 truncate">Belum ada foto dipilih</p>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Catatan</label>
+                            <textarea id="logNote" rows="2" placeholder="Kondisi kembang / alasan ganti..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                        </div>
+                        <button type="submit" id="btnSaveLog" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl text-sm shadow-sm transition">
+                            <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan Data Ban
+                        </button>
+                    </form>
+                </div>
+
+                <div id="view-changes" class="p-4 hidden max-h-[460px] overflow-y-auto space-y-2"></div>
+                <div id="view-drivers" class="p-4 hidden max-h-[460px] overflow-y-auto space-y-2"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Detail Roda + Foto Terakhir -->
+    <div id="wheelModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4" onclick="if(event.target===this)closeModal('wheelModal')">
+        <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <h3 id="modalWheelTitle" class="font-bold text-slate-800">Detail Ban</h3>
+                <button type="button" onclick="closeModal('wheelModal')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div id="modalWheelMeta" class="grid grid-cols-2 gap-2.5 text-sm"></div>
+                <div id="modalPhotoBox"></div>
+                <div>
+                    <h4 class="text-xs font-bold text-slate-500 uppercase mb-2">Riwayat Posisi Ini</h4>
+                    <div id="modalWheelHistory" class="space-y-2 max-h-56 overflow-y-auto"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Unit -->
+    <div id="unitModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <h3 class="font-bold text-slate-800">Tambah Unit Tronton</h3>
+                <button type="button" onclick="closeModal('unitModal')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="submitAddUnit(event)" class="p-5 space-y-3">
+                <div><label class="block text-xs font-semibold text-slate-500 mb-1">Nomor Polisi</label><input type="text" id="newNopol" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase"></div>
+                <div><label class="block text-xs font-semibold text-slate-500 mb-1">Nama Supir</label><input type="text" id="newDriverName" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase"></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-semibold text-slate-500 mb-1">No. SIM</label><input type="text" id="newDriverSim" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-500 mb-1">Tanggal Mulai</label><input type="date" id="newUnitDate" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></div>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl text-sm">Simpan Unit</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Ganti Supir -->
+    <div id="driverModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <h3 class="font-bold text-slate-800">Ganti Supir (Histori Lama Tetap Ada)</h3>
+                <button type="button" onclick="closeModal('driverModal')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="submitChangeDriver(event)" class="p-5 space-y-3">
+                <div><label class="block text-xs font-semibold text-slate-500 mb-1">Nama Supir Baru</label><input type="text" id="chgDriverName" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase"></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-semibold text-slate-500 mb-1">No. SIM Baru</label><input type="text" id="chgDriverSim" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-500 mb-1">Tanggal Efektif</label><input type="date" id="chgDriverDate" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></div>
+                </div>
+                <div><label class="block text-xs font-semibold text-slate-500 mb-1">Catatan</label><input type="text" id="chgDriverNote" placeholder="Mutasi / Cuti / Rotasi" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl text-sm">Simpan Pergantian Supir</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzSIKYUqOM31i6MgSU9QOc_PySOhhrirsMQMW2yEp_ImU7vmwUkB_w7SpDYnDO0exCN/exec';
+
+        const WHEEL_LAYOUT = [
+            { pos: 'FL',  x: 42,  y: 94,  w: 58, h: 58 },
+            { pos: 'FR',  x: 320, y: 94,  w: 58, h: 58 },
+            { pos: 'MLO', x: 14,  y: 424, w: 54, h: 62 },
+            { pos: 'MLI', x: 74,  y: 424, w: 54, h: 62 },
+            { pos: 'MRI', x: 292, y: 424, w: 54, h: 62 },
+            { pos: 'MRO', x: 352, y: 424, w: 54, h: 62 },
+            { pos: 'RLO', x: 14,  y: 539, w: 54, h: 62 },
+            { pos: 'RLI', x: 74,  y: 539, w: 54, h: 62 },
+            { pos: 'RRI', x: 292, y: 539, w: 54, h: 62 },
+            { pos: 'RRO', x: 352, y: 539, w: 54, h: 62 },
+            { pos: 'SR1', x: 145, y: 265, w: 58, h: 58 },
+            { pos: 'SR2', x: 217, y: 265, w: 58, h: 58 }
+        ];
+
+        let DB = { fleet: [], logs: [], targetDate: '' };
+        let isConnected = false;
+        let activeModalPos = '';
+        let selectedPhotoFile = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('logPos').innerHTML = WHEEL_LAYOUT.map(w => `<option value="${w.pos}">${w.pos}</option>`).join('');
+            connectAndLoadSheet(true);
+        });
+
+        function triggerPhotoSource(source) {
+            if (source === 'camera') {
+                const cam = document.getElementById('cameraInput');
+                cam.value = '';
+                cam.click();
+            } else {
+                const gal = document.getElementById('photoInput');
+                gal.value = '';
+                gal.click();
+            }
+        }
+
+        function syncCameraToPhotoInput() {
+            const cam = document.getElementById('cameraInput');
+            const file = cam.files && cam.files[0] ? cam.files[0] : null;
+            selectedPhotoFile = file;
+            updatePhotoLabel(file ? `Kamera: ${file.name}` : 'Belum ada foto dipilih');
+        }
+
+        function updatePhotoLabel(customText) {
+            const gal = document.getElementById('photoInput');
+            if (!customText) {
+                const file = gal.files && gal.files[0] ? gal.files[0] : null;
+                selectedPhotoFile = file;
+                customText = file ? `Galeri: ${file.name}` : 'Belum ada foto dipilih';
+            }
+            document.getElementById('photoFileName').textContent = customText;
+        }
+
+        function showGateLoading() {
+            document.getElementById('connectionGate').classList.remove('hidden');
+            document.getElementById('appMain').classList.add('hidden');
+            document.getElementById('gateSpinner').classList.remove('hidden');
+            document.getElementById('gateErrorIcon').classList.add('hidden');
+            document.getElementById('gateRetryBtn').classList.add('hidden');
+            document.getElementById('gateTitle').textContent = 'Menghubungkan ke Google Sheet...';
+        }
+
+        function showGateError(msg) {
+            document.getElementById('connectionGate').classList.remove('hidden');
+            document.getElementById('appMain').classList.add('hidden');
+            document.getElementById('gateSpinner').classList.add('hidden');
+            document.getElementById('gateErrorIcon').classList.remove('hidden');
+            document.getElementById('gateRetryBtn').classList.remove('hidden');
+            document.getElementById('gateTitle').textContent = 'Gagal Terhubung ke Google Sheet';
+            document.getElementById('gateMessage').textContent = msg;
+        }
+
+        function unlockApp() {
+            isConnected = true;
+            document.getElementById('connectionGate').classList.add('hidden');
+            document.getElementById('appMain').classList.remove('hidden');
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        function switchTab(tab) {
+            ['input', 'changes', 'drivers'].forEach(t => {
+                const btn = document.getElementById('tab-' + t);
+                const view = document.getElementById('view-' + t);
+                if (t === tab) {
+                    btn.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-blue-600 text-blue-600 bg-white';
+                    view.classList.remove('hidden');
+                } else {
+                    btn.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500';
+                    view.classList.add('hidden');
+                }
+            });
+        }
+
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            const cls = type === 'error' ? 'bg-red-900 border-red-700 text-red-50' : 'bg-slate-800 border-slate-700 text-white';
+            el.className = `${cls} border px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm pointer-events-auto`;
+            el.textContent = msg;
+            c.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        async function connectAndLoadSheet(isInitial = true) {
+            if (isInitial) showGateLoading();
+            try {
+                const sep = GAS_API_URL.includes('?') ? '&' : '?';
+                const res = await fetch(`${GAS_API_URL}${sep}t=${Date.now()}`, {
+                    method: 'GET',
+                    redirect: 'follow',
+                    cache: 'no-store'
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const json = await res.json();
+                if (json.status === 'error') throw new Error(json.message);
+
+                DB = json;
+                unlockApp();
+                initFilters();
+                renderAll();
+                if (!isInitial) showToast('Data tersinkronisasi dengan Google Sheet.');
+            } catch (err) {
+                if (isInitial || !isConnected) {
+                    showGateError('Gagal terhubung ke Google Sheets (' + err.message + '). Pastikan Web App GAS sudah di-deploy dengan akses Anyone.');
+                } else {
+                    showToast('Gagal sinkron: ' + err.message, 'error');
+                }
+            }
+        }
+
+        async function postAction(action, payload) {
+            const res = await fetch(GAS_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action, payload }),
+                redirect: 'follow',
+                cache: 'no-store'
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const json = await res.json();
+            if (json.status !== 'success') throw new Error(json.message || 'Gagal menyimpan');
+            return json;
+        }
+
+        function initFilters() {
+            const sel = document.getElementById('nopolSelect');
+            const prevNopol = sel.value;
+            sel.innerHTML = (DB.fleet || []).map(f => `<option value="${f.nopol}">${f.nopol} — ${f.driver_aktif}</option>`).join('');
+            if (prevNopol && DB.fleet.some(f => f.nopol === prevNopol)) sel.value = prevNopol;
+
+            const today = DB.targetDate || new Date().toISOString().slice(0, 10);
+            if (!document.getElementById('dateFilter').value) document.getElementById('dateFilter').value = today;
+            document.getElementById('logDate').value = today;
+            document.getElementById('newUnitDate').value = today;
+            document.getElementById('chgDriverDate').value = today;
+        }
+
+        function getDriverOnDate(unit, targetDate) {
+            const hist = (unit && unit.driver_history) || [];
+            for (const h of hist) {
+                if ((!h.start_date || h.start_date <= targetDate) && (!h.end_date || targetDate <= h.end_date)) {
+                    return h.driver_name;
+                }
+            }
+            return (unit && unit.driver_aktif) || '-';
+        }
+
+        function getSnapshot() {
+            const nopol = document.getElementById('nopolSelect').value;
+            const targetDate = document.getElementById('dateFilter').value;
+            const unit = (DB.fleet || []).find(f => f.nopol === nopol) || null;
+            const unitLogs = (DB.logs || [])
+                .filter(l => l.nopol === nopol)
+                .sort((a, b) => a.log_date !== b.log_date ? a.log_date.localeCompare(b.log_date) : a.created_at.localeCompare(b.created_at));
+
+            const upTo = unitLogs.filter(l => l.log_date <= targetDate);
+            const wheels = {};
+            WHEEL_LAYOUT.forEach(w => {
+                const posLogs = upTo.filter(l => l.position === w.pos);
+                const latest = posLogs.length ? posLogs[posLogs.length - 1] : null;
+                const latestPhoto = [...posLogs].reverse().find(l => l.photo_thumb_url || l.photo_view_url);
+                wheels[w.pos] = {
+                    position: w.pos,
+                    tire_code: latest ? latest.tire_code : '',
+                    prev_tire_code: latest ? latest.prev_tire_code : '',
+                    is_changed: latest ? latest.is_changed : false,
+                    changed_on_date: posLogs.some(l => l.log_date === targetDate && l.is_changed),
+                    last_date: latest ? latest.log_date : '',
+                    driver_name: latest ? latest.driver_name : '',
+                    photo_url: latestPhoto ? (latestPhoto.photo_thumb_url || latestPhoto.photo_view_url) : '',
+                    photo_date: latestPhoto ? latestPhoto.log_date : '',
+                    history: [...posLogs].reverse()
+                };
+            });
+
+            return {
+                unit,
+                nopol,
+                targetDate,
+                wheels,
+                changesOnDate: unitLogs.filter(l => l.log_date === targetDate && l.is_changed).length,
+                allChanges: upTo.filter(l => l.is_changed).reverse(),
+                allUnitLogs: [...unitLogs].reverse()
+            };
+        }
+
+        function renderAll() {
+            const snap = getSnapshot();
+            document.getElementById('infoDriverDate').textContent = getDriverOnDate(snap.unit, snap.targetDate);
+            document.getElementById('infoDriverActive').textContent = snap.unit ? snap.unit.driver_aktif : '-';
+
+            const alertEl = document.getElementById('changeAlert');
+            if (snap.changesOnDate > 0) {
+                alertEl.classList.remove('hidden');
+                document.getElementById('changeAlertText').textContent = `Terdapat ${snap.changesOnDate} aktivitas pergantian/rotasi/vulkanisir ban pada tanggal ${snap.targetDate}. Klik roda berwarna kuning untuk detail.`;
+            } else {
+                alertEl.classList.add('hidden');
+            }
+
+            document.getElementById('wheelsLayer').innerHTML = WHEEL_LAYOUT.map(w => {
+                const d = snap.wheels[w.pos];
+                const isChg = d.changed_on_date || d.is_changed;
+                const fill = isChg ? '#b45309' : (d.tire_code ? '#047857' : '#334155');
+                const stroke = isChg ? '#fbbf24' : (d.tire_code ? '#34d399' : '#64748b');
+                return `
+                    <g class="wheel-node" onclick="openWheelModal('${w.pos}')">
+                        <rect x="${w.x}" y="${w.y}" width="${w.w}" height="${w.h}" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+                        <text x="${w.x + w.w/2}" y="${w.y + 22}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="800">${w.pos}</text>
+                        <text x="${w.x + w.w/2}" y="${w.y + 42}" text-anchor="middle" fill="#f1f5f9" font-size="9.5" font-weight="600">${(d.tire_code || 'KOSONG').slice(0, 9)}</text>
+                    </g>`;
+            }).join('');
+
+            document.getElementById('view-changes').innerHTML = snap.allChanges.length
+                ? snap.allChanges.map(c => `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs flex justify-between items-start gap-2">
+                        <div>
+                            <div class="flex items-center gap-2 font-bold text-slate-800">
+                                <span>${c.log_date} • Posisi ${c.position}</span>
+                                <span class="text-amber-700">${c.change_type}</span>
+                            </div>
+                            <div class="mt-1">Dari <b>${c.prev_tire_code || '-'}</b> → <b>${c.tire_code}</b></div>
+                            <div class="text-slate-500 mt-0.5">Supir: ${c.driver_name || '-'} • KM: ${c.odometer || '-'}</div>
+                        </div>
+                        <button type="button" onclick="deleteTireLog('${c.log_id}')" title="Hapus log salah input" class="text-rose-600 hover:bg-rose-50 px-2 py-1.5 rounded-lg border border-rose-200 transition">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>`).join('')
+                : `<div class="text-center text-slate-400 text-sm py-8">Belum ada riwayat pergantian ban.</div>`;
+
+            const dHist = (snap.unit && snap.unit.driver_history) || [];
+            document.getElementById('view-drivers').innerHTML = dHist.length
+                ? dHist.map(h => `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+                        <div class="flex justify-between font-bold text-slate-800">
+                            <span>${h.driver_name}</span>
+                            <span class="${h.end_date ? 'text-amber-700' : 'text-emerald-700'}">${h.end_date ? 'HISTORI' : 'AKTIF'}</span>
+                        </div>
+                        <div class="text-slate-500 mt-1">SIM: ${h.no_sim || '-'}</div>
+                        <div class="text-slate-500">Periode: ${h.start_date || '-'} s/d ${h.end_date || 'Sekarang'}</div>
+                    </div>`).join('')
+                : `<div class="text-center text-slate-400 text-sm py-8">Belum ada histori supir.</div>`;
+
+            if (activeModalPos && !document.getElementById('wheelModal').classList.contains('hidden')) {
+                openWheelModal(activeModalPos);
+            }
+        }
+
+        function openWheelModal(pos) {
+            activeModalPos = pos;
+            const snap = getSnapshot();
+            const w = snap.wheels[pos];
+            document.getElementById('modalWheelTitle').textContent = `Posisi ${pos} — ${snap.nopol}`;
+            document.getElementById('modalWheelMeta').innerHTML = `
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><span class="text-[11px] text-slate-500 block">Kode Ban</span><b>${w.tire_code || '-'}</b></div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><span class="text-[11px] text-slate-500 block">Sebelumnya</span><b>${w.prev_tire_code || '-'}</b></div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><span class="text-[11px] text-slate-500 block">Update Terakhir</span><b>${w.last_date || '-'}</b></div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><span class="text-[11px] text-slate-500 block">Supir</span><b>${w.driver_name || '-'}</b></div>
+            `;
+            document.getElementById('modalPhotoBox').innerHTML = w.photo_url
+                ? `<div class="text-xs text-slate-500 mb-1">Foto terakhir: <b>${w.photo_date || '-'}</b></div><img src="${w.photo_url}" referrerpolicy="no-referrer" class="w-full max-h-80 object-contain rounded-xl border border-slate-200 bg-slate-900">`
+                : `<div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-xs text-slate-400">Belum ada foto tersimpan di Google Drive.</div>`;
+
+            document.getElementById('modalWheelHistory').innerHTML = w.history.length
+                ? w.history.map(h => `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs flex justify-between items-start gap-2">
+                        <div>
+                            <b>${h.log_date} • ${h.tire_code}</b> (${h.change_type})<br>
+                            <span class="text-slate-500">Prev: ${h.prev_tire_code || '-'} • KM: ${h.odometer || '-'} • Supir: ${h.driver_name || '-'}</span>
+                            ${h.note ? `<div class="text-slate-600 mt-0.5">Catatan: ${h.note}</div>` : ''}
+                        </div>
+                        <button type="button" onclick="deleteTireLog('${h.log_id}')" title="Hapus data salah input" class="text-rose-600 hover:bg-rose-100 px-2.5 py-1.5 rounded-lg border border-rose-200 shrink-0 transition">
+                            <i class="fa-solid fa-trash mr-1"></i>Hapus
+                        </button>
+                    </div>`).join('')
+                : `<div class="text-xs text-slate-400">Belum ada riwayat.</div>`;
+
+            openModal('wheelModal');
+        }
+
+        async function deleteTireLog(logId) {
+            if (!logId) return;
+            const ok = confirm('Yakin ingin menghapus data input ban ini? Data di Google Sheet dan foto terkait (jika ada) akan dihapus.');
+            if (!ok) return;
+
+            try {
+                const json = await postAction('deleteTireLog', {
+                    log_id: logId,
+                    nopol: document.getElementById('nopolSelect').value,
+                    target_date: document.getElementById('dateFilter').value
+                });
+                DB = json;
+                initFilters();
+                renderAll();
+                showToast('Data log berhasil dihapus.');
+            } catch (err) {
+                showToast('Gagal hapus: ' + err.message, 'error');
+            }
+        }
+
+        function compressImage(file) {
+            return new Promise(resolve => {
+                if (!file) return resolve(null);
+                const reader = new FileReader();
+                reader.onload = e => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const scale = Math.min(1, 1280 / img.width);
+                        const canvas = document.createElement('canvas');
+                        canvas.width = Math.round(img.width * scale);
+                        canvas.height = Math.round(img.height * scale);
+                        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                        resolve(canvas.toDataURL('image/jpeg', 0.72));
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function submitTireLog(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btnSaveLog');
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+            try {
+                const fileToUpload = selectedPhotoFile || document.getElementById('photoInput').files[0] || null;
+                const payload = {
+                    nopol: document.getElementById('nopolSelect').value,
+                    log_date: document.getElementById('logDate').value,
+                    position: document.getElementById('logPos').value,
+                    tire_code: document.getElementById('tireCode').value,
+                    change_type: document.getElementById('changeType').value,
+                    odometer: document.getElementById('odometer').value,
+                    note: document.getElementById('logNote').value,
+                    photo_base64: await compressImage(fileToUpload),
+                    photo_mime: 'image/jpeg'
+                };
+                const json = await postAction('saveTireLog', payload);
+                DB = json;
+                document.getElementById('tireCode').value = '';
+                document.getElementById('logNote').value = '';
+                document.getElementById('photoInput').value = '';
+                document.getElementById('cameraInput').value = '';
+                selectedPhotoFile = null;
+                updatePhotoLabel('Belum ada foto dipilih');
+                initFilters();
+                document.getElementById('dateFilter').value = payload.log_date;
+                renderAll();
+                showToast(json.is_changed ? 'Tersimpan! Terdeteksi pergantian ban.' : 'Data ban tersimpan.');
+            } catch (err) {
+                showToast('Gagal: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan Data Ban';
+            }
+        }
+
+        async function submitAddUnit(e) {
+            e.preventDefault();
+            try {
+                const json = await postAction('addFleetUnit', {
+                    nopol: document.getElementById('newNopol').value,
+                    driver_name: document.getElementById('newDriverName').value,
+                    no_sim: document.getElementById('newDriverSim').value,
+                    start_date: document.getElementById('newUnitDate').value
+                });
+                DB = json;
+                closeModal('unitModal');
+                initFilters();
+                document.getElementById('nopolSelect').value = json.selectedNopol;
+                renderAll();
+                showToast('Unit baru berhasil ditambahkan.');
+            } catch (err) {
+                showToast('Gagal: ' + err.message, 'error');
+            }
+        }
+
+        async function submitChangeDriver(e) {
+            e.preventDefault();
+            try {
+                const json = await postAction('changeDriver', {
+                    nopol: document.getElementById('nopolSelect').value,
+                    driver_name: document.getElementById('chgDriverName').value,
+                    no_sim: document.getElementById('chgDriverSim').value,
+                    effective_date: document.getElementById('chgDriverDate').value,
+                    note: document.getElementById('chgDriverNote').value
+                });
+                DB = json;
+                closeModal('driverModal');
+                initFilters();
+                renderAll();
+                showToast('Supir diganti. Histori supir lama tetap tersimpan.');
+            } catch (err) {
+                showToast('Gagal: ' + err.message, 'error');
+            }
+        }
+
+        function exportTireReportPDF(mode = 'unit') {
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                showToast('Library PDF belum termuat. Cek koneksi internet.', 'error');
+                return;
+            }
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+            const snap = getSnapshot();
+            const targetDate = snap.targetDate || new Date().toISOString().slice(0, 10);
+            const nowStr = new Date().toLocaleString('id-ID');
+
+            doc.setFontSize(15);
+            doc.setFont('helvetica', 'bold');
+            doc.text('LAPORAN MONITORING BAN TRONTON 10 RODA (6x4) + 2 SEREP', 14, 15);
+
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'normal');
+            doc.text('PT. Sumber Hidup Wijaya', 14, 21);
+            doc.text(`Tanggal Acuan: ${targetDate}   |   Cakupan: ${mode === 'all' ? 'Semua Armada' : snap.nopol}   |   Dicetak: ${nowStr}`, 14, 26);
+
+            if (mode === 'unit') {
+                const wheelRows = WHEEL_LAYOUT.map(w => {
+                    const d = snap.wheels[w.pos];
+                    return [
+                        w.pos,
+                        d.tire_code || 'KOSONG',
+                        d.prev_tire_code || '-',
+                        d.is_changed ? 'PERGANTIAN/ROTASI' : (d.tire_code ? 'NORMAL' : '-'),
+                        d.last_date || '-',
+                        d.driver_name || '-'
+                    ];
+                });
+
+                doc.setFontSize(11);
+                doc.setFont('helvetica', 'bold');
+                doc.text(`Ringkasan Posisi Ban — ${snap.nopol} (Supir Aktif: ${snap.unit ? snap.unit.driver_aktif : '-'})`, 14, 34);
+
+                doc.autoTable({
+                    startY: 37,
+                    head: [['Posisi', 'Kode Ban Aktif', 'Kode Sebelumnya', 'Status', 'Update Terakhir', 'Supir']],
+                    body: wheelRows,
+                    styles: { fontSize: 8.5, cellPadding: 2 },
+                    headStyles: { fillColor: [15, 23, 42] }
+                });
+
+                const logRows = snap.allUnitLogs.map(l => [
+                    l.log_date,
+                    l.position,
+                    l.change_type,
+                    l.prev_tire_code || '-',
+                    l.tire_code,
+                    l.odometer || '-',
+                    l.driver_name || '-',
+                    l.note || '-'
+                ]);
+
+                const y2 = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 40) + 10;
+                doc.setFontSize(11);
+                doc.setFont('helvetica', 'bold');
+                doc.text('Riwayat Lengkap Input & Pergantian Ban Armada Ini', 14, y2);
+
+                doc.autoTable({
+                    startY: y2 + 3,
+                    head: [['Tanggal', 'Posisi', 'Aktivitas', 'Kode Lama', 'Kode Baru', 'KM', 'Supir', 'Catatan']],
+                    body: logRows.length ? logRows : [['-', '-', '-', '-', '-', '-', '-', 'Belum ada data log']],
+                    styles: { fontSize: 8, cellPadding: 1.8 },
+                    headStyles: { fillColor: [30, 64, 175] }
+                });
+
+                doc.save(`Laporan_Ban_${snap.nopol.replace(/\s+/g, '_')}_${targetDate}.pdf`);
+            } else {
+                const allLogs = [...(DB.logs || [])].sort((a, b) => (b.log_date || '').localeCompare(a.log_date || ''));
+                const fleetSummary = (DB.fleet || []).map(f => {
+                    const fLogs = allLogs.filter(l => l.nopol === f.nopol && l.log_date <= targetDate);
+                    const changes = fLogs.filter(l => l.is_changed).length;
+                    const lastLog = fLogs[0];
+                    return [
+                        f.nopol,
+                        f.driver_aktif || '-',
+                        f.no_sim || '-',
+                        String(fLogs.length),
+                        String(changes),
+                        lastLog ? `${lastLog.log_date} (${lastLog.position})` : '-'
+                    ];
+                });
+
+                doc.setFontSize(11);
+                doc.setFont('helvetica', 'bold');
+                doc.text('Rekap Semua Armada', 14, 34);
+
+                doc.autoTable({
+                    startY: 37,
+                    head: [['Nopol', 'Supir Aktif', 'No. SIM', 'Total Log', 'Pergantian', 'Update Terakhir']],
+                    body: fleetSummary,
+                    styles: { fontSize: 8.5, cellPadding: 2 },
+                    headStyles: { fillColor: [15, 23, 42] }
+                });
+
+                const detailRows = allLogs.map(l => [
+                    l.log_date,
+                    l.nopol,
+                    l.position,
+                    l.change_type,
+                    l.prev_tire_code || '-',
+                    l.tire_code,
+                    l.odometer || '-',
+                    l.driver_name || '-',
+                    l.note || '-'
+                ]);
+
+                const y2 = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 40) + 10;
+                doc.setFontSize(11);
+                doc.setFont('helvetica', 'bold');
+                doc.text('Seluruh Riwayat Ban Semua Unit', 14, y2);
+
+                doc.autoTable({
+                    startY: y2 + 3,
+                    head: [['Tanggal', 'Nopol', 'Posisi', 'Aktivitas', 'Kode Lama', 'Kode Baru', 'KM', 'Supir', 'Catatan']],
+                    body: detailRows.length ? detailRows : [['-', '-', '-', '-', '-', '-', '-', '-', 'Belum ada data log']],
+                    styles: { fontSize: 7.5, cellPadding: 1.6 },
+                    headStyles: { fillColor: [185, 28, 28] }
+                });
+
+                doc.save(`Laporan_Ban_Semua_Armada_${targetDate}.pdf`);
+            }
+
+            showToast('PDF berhasil dibuat dan diunduh.');
+        }
+    </script>
+</body>
+</html>
